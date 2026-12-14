@@ -51,7 +51,7 @@ th{color:var(--mute);font-weight:500;font-size:12px;text-transform:uppercase;let
 <section id="t-rsvp">
 <div class="stats"><div class="stat"><b id="s1">0</b><small>Lượt xác nhận</small></div><div class="stat"><b id="s2">0</b><small>Sẽ đến</small></div><div class="stat"><b id="s3">0</b><small>Tổng số người</small></div><div class="stat"><b id="s4">0</b><small>Không đến</small></div></div>
 <div class="card"><div class="row" style="margin-bottom:10px"><input id="q" placeholder="Tìm tên…"><select id="ft"><option value="">Tất cả</option><option value="co">Sẽ đến</option><option value="khong">Không đến</option></select><button class="btn ghost" id="csv">Xuất Excel</button></div>
-<table><thead><tr><th>Khách</th><th>Tham dự</th><th>Số người</th><th>Tên trên thiệp</th><th>Thời gian</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody></table></div>
+<table><thead><tr><th>Khách</th><th>Nhóm</th><th>Tham dự</th><th>Số người</th><th>Tên trên thiệp</th><th>Thời gian</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="7" class="empty">Đang tải…</td></tr></tbody></table></div>
 </section>
 
 <section id="t-guest" class="hide">
@@ -100,18 +100,20 @@ let rows=[];
 const A=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),F=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
 const db=F.getFirestore(A.initializeApp({apiKey:"AIzaSyDKojhw5-SFWukGSN_oSjw5vxJngrfIogo",authDomain:"vo-iu-dino-848d2.firebaseapp.com",projectId:"vo-iu-dino-848d2"}));
 const fmt=d=>d?d.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'';
+/* Nhóm lấy từ danh sách khách mời: khớp theo tên trên link mời, không có thì theo tên khách tự gõ */
+const grp=r=>{const f=n=>n?gs.find(g=>fold(g.n)===fold(n)):null;return (f(r.invitedAs)||f(r.name))?.g||''};
 function render(){
   const q=$('#q').value.trim().toLowerCase(),fs='',ft=$('#ft').value;
   const base=rows.filter(r=>!fs||r.side==fs);
   const yes=base.filter(r=>r.attend=='co');
   $('#s1').textContent=base.filter(r=>r.attend).length;$('#s2').textContent=yes.length;$('#s3').textContent=yes.reduce((a,r)=>a+(+r.count||1),0);$('#s4').textContent=base.filter(r=>r.attend=='khong').length;
   const v=base.filter(r=>(!ft||r.attend==ft)&&(!q||String(r.name).toLowerCase().includes(q)));
-  $('#tb').innerHTML=v.length?v.map(r=>`<tr><td><b>${esc(r.name)}</b>${r.wish?`<div class="wish" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.wish)}</div>`:""}</td><td><span class="tag ${r.attend=='co'?'yes':r.attend?'no':'side'}">${r.attend=='co'?'Sẽ đến':r.attend?'Không đến':'Lời chúc'}</span></td><td>${r.attend=='co'?(+r.count||1):'-'}</td><td>${esc(r.invitedAs||"-")}</td><td>${fmt(r.t)}</td><td><button class="btn ghost sm" data-x="${r.id}">Xóa</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Chưa có xác nhận nào</td></tr>';
+  $('#tb').innerHTML=v.length?v.map(r=>`<tr><td><b>${esc(r.name)}</b>${r.wish?`<div class="wish" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.wish)}</div>`:""}</td><td>${esc(grp(r)||"-")}</td><td><span class="tag ${r.attend=='co'?'yes':r.attend?'no':'side'}">${r.attend=='co'?'Sẽ đến':r.attend?'Không đến':'Lời chúc'}</span></td><td>${r.attend=='co'?(+r.count||1):'-'}</td><td>${esc(r.invitedAs||"-")}</td><td>${fmt(r.t)}</td><td><button class="btn ghost sm" data-x="${r.id}">Xóa</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">Chưa có xác nhận nào</td></tr>';
 }
-F.onSnapshot(F.query(F.collection(db,"rsvp_huymai"),F.orderBy("createdAt","desc")),s=>{rows=s.docs.map(d=>({...d.data(),id:d.id,t:d.data().createdAt?.toDate?.()}));render()},e=>{$('#tb').innerHTML='<tr><td colspan="6" class="empty">Không tải được dữ liệu</td></tr>'});
+F.onSnapshot(F.query(F.collection(db,"rsvp_huymai"),F.orderBy("createdAt","desc")),s=>{rows=s.docs.map(d=>({...d.data(),id:d.id,t:d.data().createdAt?.toDate?.()}));render()},e=>{$('#tb').innerHTML='<tr><td colspan="7" class="empty">Không tải được dữ liệu</td></tr>'});
 ['#q','#ft'].forEach(k=>$(k).oninput=render);
 $('#tb').onclick=async e=>{const id=e.target.dataset.x;if(!id)return;const r=rows.find(x=>x.id==id);if(!confirm('Xóa xác nhận của '+(r?.name||'')+'? Không khôi phục được.'))return;try{await F.deleteDoc(F.doc(db,'rsvp_huymai',id));toast('Đã xóa')}catch(err){toast('Không xóa được')}};
-$('#csv').onclick=()=>{const c=s=>'"'+String(s??'').replace(/"/g,'""')+'"';const t='﻿Tên,Tham dự,Số người,Tên trên thiệp,Thời gian,Lời chúc\n'+rows.map(r=>[r.name,r.attend=='co'?'Sẽ đến':r.attend?'Không đến':'Lời chúc',r.attend=='co'?(+r.count||1):0,r.invitedAs,fmt(r.t),r.wish].map(c).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='rsvp-huy-mai.csv';a.click()};
+$('#csv').onclick=()=>{const c=s=>'"'+String(s??'').replace(/"/g,'""')+'"';const t='﻿Tên,Nhóm,Tham dự,Số người,Tên trên thiệp,Thời gian,Lời chúc\n'+rows.map(r=>[r.name,grp(r),r.attend=='co'?'Sẽ đến':r.attend?'Không đến':'Lời chúc',r.attend=='co'?(+r.count||1):0,r.invitedAs,fmt(r.t),r.wish].map(c).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='rsvp-huy-mai.csv';a.click()};
 
 /* Khách mời: lưu Firestore để mở máy nào cũng thấy */
 const gcol=()=>F.collection(db,'guests_huymai',GKEY,'entries');
@@ -122,7 +124,7 @@ let gs=[],pend=[];
 const shown=()=>{const q=fold($('#lq').value);return gs.filter(g=>!q||fold(g.n).includes(q)||String(g.g||'').toLowerCase().includes(q))};
 function rg(){const v=shown();$('#gcount').textContent='('+gs.length+')';
  $('#gls').innerHTML=v.length?'<table><tbody>'+v.map(g=>`<tr><td><b>${esc(g.n)}</b>${g.g||g.note?`<div class="wish">${esc([g.g,g.note].filter(Boolean).join(' · '))}</div>`:''}<div class="link">${esc(mk(g.n))}</div></td><td style="text-align:right;white-space:nowrap"><button class="btn sm" data-c="${g.id}">Copy</button> <button class="btn ghost sm" data-d="${g.id}">Xóa</button></td></tr>`).join('')+'</tbody></table>':'<div class="empty">'+(gs.length?'Không tìm thấy':'Chưa có khách nào')+'</div>'}
-F.onSnapshot(gcol(),s=>{gs=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(a.at||0)-(b.at||0));rg()},()=>{$('#gls').innerHTML='<div class="empty">Không tải được danh sách, kiểm tra mạng rồi mở lại</div>'});
+F.onSnapshot(gcol(),s=>{gs=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(a.at||0)-(b.at||0));rg();if(rows.length)render()},()=>{$('#gls').innerHTML='<div class="empty">Không tải được danh sách, kiểm tra mạng rồi mở lại</div>'});
 async function saveGuests(list){const now=Date.now();
  for(let i=0;i<list.length;i+=400){const b=F.writeBatch(db);
   for(let j=i;j<Math.min(i+400,list.length);j++){const x=list[j],id=(await sha(fold(x.n))).slice(0,24),old=gs.find(g=>g.id===id);
